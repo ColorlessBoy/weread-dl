@@ -1,0 +1,130 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>微信读书导出助手</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      width: 320px;
+      padding: 16px;
+      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+      font-size: 14px;
+      color: #333;
+      background: #fafafa;
+    }
+    h1 {
+      font-size: 16px;
+      margin-bottom: 12px;
+      color: #1a1a1a;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+    .section {
+      background: #fff;
+      border-radius: 8px;
+      padding: 12px;
+      margin-bottom: 10px;
+      box-shadow: 0 1px 3px rgba(0,0,0,0.08);
+    }
+    .section-title {
+      font-size: 13px;
+      font-weight: 600;
+      color: #555;
+      margin-bottom: 8px;
+    }
+    label {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      padding: 4px 0;
+      font-size: 13px;
+      cursor: pointer;
+    }
+    input[type="radio"],
+    input[type="checkbox"] {
+      accent-color: #15a96c;
+    }
+    input[type="number"] {
+      width: 100%;
+      padding: 6px 10px;
+      border: 1px solid #ddd;
+      border-radius: 6px;
+      font-size: 13px;
+      margin-top: 4px;
+    }
+    .btn-group {
+      display: flex;
+      gap: 8px;
+      margin-top: 10px;
+    }
+    button {
+      flex: 1;
+      padding: 8px 0;
+      border: none;
+      border-radius: 6px;
+      font-size: 13px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: all 0.15s ease;
+    }
+    .btn-start {
+      background: #15a96c;
+      color: white;
+    }
+    .btn-start:hover { background: #129b61; }
+    .btn-stop {
+      background: #e74c3c;
+      color: white;
+    }
+    .btn-stop:hover { background: #d43f2f; }
+    .tip {
+      font-size: 11px;
+      color: #999;
+      margin-top: 8px;
+      line-height: 1.4;
+    }
+  </style>
+</head>
+<body>
+  <h1>📖 微信读书导出助手</h1>
+
+  <form id="autoForm">
+  <div class="section">
+    <div class="section-title">自动翻页</div>
+    <div>
+      <label><input type="radio" name="direction" value="next" checked> 向后翻页</label>
+      <label><input type="radio" name="direction" value="prev"> 向前翻页</label>
+    </div>
+    <div style="margin-top:6px;">
+      <label><input type="checkbox" name="isScroll" checked> 滚动页面</label>
+    </div>
+    <div style="margin-top:6px;">
+      <div class="section-title">翻页间隔</div>
+      <input type="number" min="2" placeholder="默认5秒" name="interval">
+    </div>
+    <div class="btn-group">
+      <button type="button" class="btn-start" id="start">开始</button>
+      <button type="button" class="btn-stop" id="stop">停止</button>
+    </div>
+    <div class="tip">自动翻页会逐页阅读书籍，从而缓存所有章节数据。阅读完成后点击页面上的「导出本书数据」按钮导出。</div>
+  </div>
+  </form>
+
+  <div class="section">
+    <div class="section-title">使用说明</div>
+    <div class="tip">
+      1. 打开微信读书网页版阅读页面<br>
+      2. 开启目录弹框，点击各章节红点变绿<br>
+      3. 或使用自动翻页功能缓存所有章节<br>
+      4. 绿点表示已缓存，全部绿后显示「已完整」<br>
+      5. 点击「导出本书数据」下载 JSON 文件<br>
+      6. 前往 ebook-exporter.deno.dev 解密转换
+    </div>
+  </div>
+
+  <script src="assets/popup.js"></script>
+</body>
+</html>

@@ -1,0 +1,67 @@
+{
+  "manifest_version": 3,
+  "name": "微信读书导出助手",
+  "description": "微信读书电子书导出浏览器插件，支持导出书籍数据",
+  "version": "1.8.0",
+  "permissions": [
+    "activeTab",
+    "downloads",
+    "declarativeContent"
+  ],
+  "host_permissions": [
+    "https://*.weread.qq.com/*",
+    "https://*.file.myqcloud.com/*"
+  ],
+  "content_scripts": [
+    {
+      "matches": [
+        "https://weread.qq.com/web/reader/*"
+      ],
+      "js": [
+        "common/inject.js"
+      ],
+      "run_at": "document_start",
+      "world": "ISOLATED",
+      "all_frames": false
+    },
+    {
+      "matches": [
+        "https://weread.qq.com/web/reader/*"
+      ],
+      "js": [
+        "common/utils.js",
+        "sites/weread/crypto-js@4.2.0.min.js",
+        "sites/weread/utils.js",
+        "sites/weread/store.js",
+        "sites/weread/content.js",
+        "sites/weread/auto.js"
+      ],
+      "css": [
+        "sites/weread/toc.css"
+      ],
+      "run_at": "document_start",
+      "world": "ISOLATED",
+      "all_frames": false
+    }
+  ],
+  "web_accessible_resources": [
+    {
+      "matches": [
+        "https://*.weread.qq.com/*"
+      ],
+      "resources": [
+        "common/xhr-fetch.js"
+      ]
+    }
+  ],
+  "action": {
+    "default_popup": "popup.html",
+    "default_title": "微信读书导出助手",
+    "default_icon": {
+      "96": "assets/icon.svg"
+    }
+  },
+  "background": {
+    "service_worker": "background.js"
+  }
+}

@@ -1,0 +1,26 @@
+name: Package Extension
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Package Chrome Extension
+        run: |
+          mkdir -p dist
+          cd src
+          zip -r ../dist/weread-dl.zip . -x "*.DS_Store"
+
+      - name: Upload Artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: weread-dl-extension
+          path: dist/weread-dl.zip

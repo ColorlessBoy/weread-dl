@@ -1,0 +1,31 @@
+ul.readerCatalog_list > li > .readerCatalog_list_item_inner {
+  position: relative;
+}
+
+ul.readerCatalog_list > li > .readerCatalog_list_item_inner::before {
+  width: 8px;
+  height: 8px;
+  border-radius: 100%;
+  content: "";
+  display: block;
+  background: #e74c3c;
+  position: absolute;
+  left: -15px;
+  top: 50%;
+  transform: translateY(-50%);
+  transition: background 0.3s ease;
+}
+
+ul.readerCatalog_list > li[data-downloaded="1"] > .readerCatalog_list_item_inner::before {
+  background: #15a96c;
+}
+
+#__weread_dl_export__,
+#__weread_dl_clear__ {
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.12);
+}
+
+#__weread_dl_export__:hover {
+  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.2);
+  transform: translateY(-1px);
+}
