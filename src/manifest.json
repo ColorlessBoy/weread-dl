@@ -2,7 +2,7 @@
   "manifest_version": 3,
   "name": "微信读书导出助手",
   "description": "微信读书电子书导出浏览器插件，支持导出书籍数据",
-  "version": "1.8.0",
+  "version": "1.9.0",
   "permissions": [
     "activeTab",
     "downloads",
@@ -50,7 +50,8 @@
         "https://*.weread.qq.com/*"
       ],
       "resources": [
-        "common/xhr-fetch.js"
+        "common/xhr-fetch.js",
+        "common/keyboard-bridge.js"
       ]
     }
   ],

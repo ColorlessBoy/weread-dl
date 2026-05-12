@@ -24,6 +24,7 @@
   }
 
   var _interval = 2;
+  var _savedUrl = '';
   window.__weread_dl_getInterval = function () { return _interval; };
   window.__weread_dl_setInterval = function (s) { _interval = Math.max(1, s); };
 
@@ -106,44 +107,91 @@
     return true;
   }
 
-  // 大幅滚动触发内容加载
-  function scrollDown() {
-    var reader = document.querySelector('.renderTargetContainer') || document.querySelector('[class*="readerContent"]') || document.querySelector('[class*="reader"]');
-    if (reader && reader !== document.documentElement) {
-      reader.scrollTop += reader.clientHeight * 5;
-    } else {
-      window.scrollBy(0, window.innerHeight * 5);
+  // ─── MAIN world 键盘事件桥接 ───
+  // content script (ISOLATED) dispatch 的 KeyboardEvent 可能被 React 忽略。
+  // 注入 <script src="chrome-extension://..."> 到 MAIN world 再 dispatch。
+  function injectKeyboardBridge() {
+    if (document.querySelector('#__weread_dl_kb__')) return;
+    var s = document.createElement('script');
+    s.id = '__weread_dl_kb__';
+    try {
+      s.src = chrome.runtime.getURL('common/keyboard-bridge.js');
+    } catch (e) {
+      s.textContent = 'document.addEventListener("__weread_dl_key__",function(e){var k=e.detail&&e.detail.key;if(!k)return;[document,window,document.body].forEach(function(t){if(!t)return;["keydown","keypress","keyup"].forEach(function(ty){t.dispatchEvent(new KeyboardEvent(ty,{key:k,code:k,bubbles:true,cancelable:true,composed:true}))})})});';
+    }
+    s.onload = function () { s.remove(); };
+    (document.head || document.documentElement).appendChild(s);
+  }
+
+  function sendKeyToMain(key) {
+    document.dispatchEvent(new CustomEvent('__weread_dl_key__', { detail: { key: key } }));
+  }
+
+  // ─── 页面翻页 ───
+  function turnPage() {
+    sendKeyToMain('ArrowRight');
+    // 通过 MAIN-world bridge 点击"下一页"/"下一章"按钮
+    document.dispatchEvent(new CustomEvent('__weread_dl_click__', { detail: { text: '下一页' } }));
+    document.dispatchEvent(new CustomEvent('__weread_dl_click__', { detail: { text: '下一章' } }));
+  }
+
+  // 快速发送多次按键，用于跳到首页
+  function goToStart() {
+    for (var i = 0; i < 50; i++) {
+      sendKeyToMain('ArrowLeft');
+    }
+    // 通过 MAIN-world bridge 点"上一页"按钮
+    document.dispatchEvent(new CustomEvent('__weread_dl_click__', { detail: { text: '上一页' } }));
+    document.dispatchEvent(new CustomEvent('__weread_dl_click__', { detail: { text: '上一章' } }));
+  }
+
+  // 恢复到用户原来阅读的位置
+  function restoreOriginalPage() {
+    if (_savedUrl && _savedUrl !== window.location.href) {
+      autoLog('回到初始位置');
+      window.location.href = _savedUrl;
     }
   }
 
   async function run() {
     if (!checkContinue()) return;
     isRunning = true; isPaused = false; updateUI();
-
-    autoLog('开始（键盘翻页）');
+    var lastCached = -1, stuckCount = 0;
 
     while (checkContinue()) {
       if (await isAllCached()) {
         autoLog('全部缓存完成!');
-        isRunning = false; updateUI(); return;
+        isRunning = false; updateUI();
+        restoreOriginalPage();
+        return;
       }
 
-      // 先大幅滚动触发加载
-      scrollDown();
+      // 卡住检测：如果缓存数连续多轮不变，说明剩余章节无法通过翻页获取
+      if (_cached === lastCached) {
+        stuckCount++;
+      } else {
+        stuckCount = 0;
+        lastCached = _cached;
+      }
+      if (stuckCount >= 8) {
+        autoLog('翻页完成（缓存不再增长，共' + _cached + '/' + totalChapters + '章）');
+        isRunning = false; updateUI();
+        restoreOriginalPage();
+        return;
+      }
 
-      // 按右箭头翻页
-      document.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight', code: 'ArrowRight', bubbles: true }));
-
+      turnPage();
+      autoLog('翻页');
       updateUI();
-
       await sleep(_interval * 1000);
     }
   }
 
   if (document.readyState === 'loading') {
-    document.addEventListener('DOMContentLoaded', initAutoReadUI);
+    document.addEventListener('DOMContentLoaded', function () { initAutoReadUI(); injectKeyboardBridge(); });
   } else {
     initAutoReadUI();
+    injectKeyboardBridge();
   }
 
   function updateTotalChapters() {
@@ -167,13 +215,17 @@
 
   window.__weread_dl_auto_start = function (args) {
     if (isRunning && !isPaused) { autoLog('已在运行中'); return; }
+    if (args && args.interval) { _interval = Math.max(1, args.interval); }
     if (isPaused) {
       wantPause = false; isPaused = false; isRunning = true; updateUI();
       run(); return;
     }
     wantStop = false; wantPause = false; startTime = Date.now();
+    _savedUrl = window.location.href;
     updateTotalChapters(); getCachedInfo();
     autoLog('启动');
+    // 先跳到首页，再从前往后翻
+    goToStart();
     run();
   };
 
@@ -185,6 +237,7 @@
   window.__weread_dl_auto_stop = function () {
     if (!isRunning && !isPaused) return;
     wantStop = true; updateUI(); autoLog('已停止');
+    restoreOriginalPage();
   };
 
   chrome.runtime.onMessage.addListener(function (msg) {

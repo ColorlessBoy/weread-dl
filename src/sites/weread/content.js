@@ -377,8 +377,16 @@
         }
       } else if (cmd === 'stop-auto') {
         if (window.__weread_dl_auto_stop) window.__weread_dl_auto_stop();
+      } else if (cmd === 'generate-html') {
+        if (window.weread_dl_store) window.weread_dl_store.generateHTML();
       } else if (cmd === 'generate-epub') {
         if (window.weread_dl_store) window.weread_dl_store.generateEPUB();
+      } else if (cmd === 'get-epub-data') {
+        if (window.weread_dl_store) {
+          window.weread_dl_store.generateEPUBData().then(function(result) {
+            document.body.setAttribute('data-weread-epub', JSON.stringify(result));
+          });
+        }
       }
     } catch (e) { console.warn('[weread-dl] test cmd error:', e.message); }
   });

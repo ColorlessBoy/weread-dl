@@ -355,6 +355,37 @@
   }
 
   function generateEPUB() {
+    generateEPUBWithCallback(function(epubData, bookTitle) {
+      const blob = new Blob([epubData], { type: 'application/epub+zip' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = bookTitle + '.epub';
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      setTimeout(function () { URL.revokeObjectURL(url); }, 5000);
+    });
+  }
+
+  // 生成 EPUB 数据并通过回调返回（不下发，供测试桥接使用）
+  function generateEPUBData() {
+    return new Promise(function (resolve) {
+      generateEPUBWithCallback(function (epubData, bookTitle) {
+        // 将 Uint8Array 转 base64
+        var binary = '';
+        var chunkSize = 8192;
+        for (var i = 0; i < epubData.length; i += chunkSize) {
+          var chunk = epubData.subarray(i, Math.min(i + chunkSize, epubData.length));
+          binary += String.fromCharCode.apply(null, chunk);
+        }
+        resolve({ base64: btoa(binary), title: bookTitle, size: epubData.length });
+      });
+    });
+  }
+
+  // 提取 EPUB 生成的公共逻辑
+  function generateEPUBWithCallback(callback) {
     const bid = location.pathname.split('/').pop().split('k')[0];
     const r = indexedDB.open('weread_dl', 1);
     r.onsuccess = () => {
@@ -434,16 +465,7 @@
         // Add chapter files
         chapterFiles.forEach(f => files.push(f));
 
-        const epubData = createZIP(files);
-        const blob = new Blob([epubData], { type: 'application/epub+zip' });
-        const url = URL.createObjectURL(blob);
-        const a = document.createElement('a');
-        a.href = url;
-        a.download = bookTitle + '.epub';
-        document.body.appendChild(a);
-        a.click();
-        document.body.removeChild(a);
-        URL.revokeObjectURL(url);
+        callback(epubData, bookTitle);
       };
     };
   }
@@ -675,6 +697,6 @@
     storeBookChapter, storeBookToc, storeBookDetail, updatePageCatalog, markChapterDownloaded,
     initBookState, getBookProgress, exportBookData, clearBookData,
     updateChapterTitles: matchCatalogToToc, getChapterTitleByCid,
-    generateHTML, generateEPUB, exportRawData,
+    generateHTML, generateEPUB, generateEPUBData, exportRawData,
   };
 })();
