@@ -2,7 +2,7 @@
   "manifest_version": 3,
   "name": "微信读书导出助手",
   "description": "微信读书电子书导出浏览器插件，支持导出书籍数据",
-  "version": "1.9.0",
+  "version": "1.9.1",
   "permissions": [
     "activeTab",
     "downloads",
