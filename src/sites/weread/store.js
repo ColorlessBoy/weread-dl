@@ -482,53 +482,72 @@
 
   function decodeChapterRaw(match) {
     try {
-      var allBytes = [];
-      var totalLen = 0;
       var parts = ['/web/book/chapter/e_0', '/web/book/chapter/e_1', '/web/book/chapter/e_3'];
       var diag = {};
+      var decodedTexts = [];
+      var hasGarbled = false;
+
       parts.forEach(function(p) {
         if (!match[p]) { diag[p] = 'missing'; return; }
         var raw = match[p];
         var stripped = stripB64(raw);
-        diag[p] = {
-          rawLen: raw.length,
-          prefixLen: stripped.prefixLen,
-          separator: stripped.separator,
-          b64Len: stripped.b64.length,
-          rawHead: raw.substring(0, 80),
-          b64Head: stripped.b64.substring(0, 80)
-        };
         var b64 = stripped.b64;
         while (b64.length % 4) b64 += '=';
+        var text = '';
         try {
           var bin = atob(b64);
           var bytes = new Uint8Array(bin.length);
           for (var i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
-          diag[p].decodedLen = bytes.length;
-          diag[p].decodedHead = Array.from(bytes.slice(0, 40)).map(function(b) { return b.toString(16).padStart(2, '0'); }).join(' ');
-          allBytes.push(bytes);
-          totalLen += bytes.length;
+          diag[p] = {
+            rawLen: raw.length,
+            decodedLen: bytes.length,
+            decodedHead: Array.from(bytes.slice(0, 40)).map(function(b) { return b.toString(16).padStart(2, '0'); }).join(' ')
+          };
+          text = new TextDecoder('utf-8', { fatal: false }).decode(bytes);
+          var replacements = (text.match(/\uFFFD/g) || []).length;
+          if (replacements > 0) {
+            hasGarbled = true;
+            console.warn('[weread-dl] ⚠️ 乱码: ' + p + ' 有 ' + replacements + ' 个替换字符');
+          }
         } catch (e) {
-          diag[p].atobError = e.message;
+          diag[p] = { error: e.message };
+          return;
         }
+        decodedTexts.push({ part: p, text: text });
       });
 
-      if (totalLen === 0) {
-        console.warn('[weread-dl] decode: empty after base64, diag:', JSON.stringify(diag));
+      if (decodedTexts.length === 0) {
         return { html: '', css: '', diag: diag };
       }
 
-      var combined = new Uint8Array(totalLen);
-      var offset = 0;
-      allBytes.forEach(function(b) { combined.set(b, offset); offset += b.length; });
+      // e_0: 完整 HTML 文档，取 body 内容
+      // e_1/e_3: 续文片段（无文档结构），追加到 body 内部
+      var bodyParts = [];
+      decodedTexts.forEach(function(item) {
+        var t = item.text;
+        if (item.part === '/web/book/chapter/e_0') {
+          // 从 e_0 提取 body 内容
+          var m = t.match(/<body[^>]*>([\s\S]*)<\/body>/i);
+          if (m) {
+            bodyParts.push(m[1]);
+          } else {
+            bodyParts.push(t);
+          }
+        } else {
+          // e_1, e_3: 直接作为 body 内容追加
+          // 如果它们也有 body 标签则提取内部
+          var m = t.match(/<body[^>]*>([\s\S]*)<\/body>/i);
+          if (m) {
+            bodyParts.push(m[1]);
+          } else {
+            bodyParts.push(t);
+          }
+        }
+      });
 
-      var full = new TextDecoder('utf-8', { fatal: false }).decode(combined);
-      var replacementCount = (full.match(/\uFFFD/g) || []).length;
-      full = full.replace(/\uFFFD/g, '');
-
-      var m = full.match(/<body[^>]*>([\s\S]*)<\/body>/i);
-      var body = m ? m[1] : full;
-      body = body.replace(/<\?xml[^>]*\?>/g, '').replace(/<!DOCTYPE[^>]*>/gi, '').replace(/<\/?(?:html|head|body|title|link|meta)[^>]*>/g, '').replace(/<h1\b[^>]*>[\s\S]*?<\/h1>/gi, '');
+      var fullBody = bodyParts.join('\n');
+      fullBody = fullBody.replace(/<\?xml[^>]*\?>/g, '').replace(/<!DOCTYPE[^>]*>/gi, '').replace(/<\/?(?:html|head|body|title|link|meta)[^>]*>/g, '').replace(/<h1\b[^>]*>[\s\S]*?<\/h1>/gi, '');
+      fullBody = fullBody.replace(/\uFFFD/g, '');
 
       var css = '';
       if (match['/web/book/chapter/e_2']) {
@@ -540,20 +559,18 @@
           var cbytes = new Uint8Array(cbin.length);
           for (var ci = 0; ci < cbin.length; ci++) cbytes[ci] = cbin.charCodeAt(ci);
           css = new TextDecoder('utf-8').decode(cbytes);
-        } catch (e) {
-          console.warn('[weread-dl] css decode failed:', e.message);
-        }
+        } catch (e) { }
       }
 
-      if (!body || body.trim().length === 0) {
-        console.warn('[weread-dl] decode: body empty after processing, replacementCount:', replacementCount, 'totalLen:', totalLen, 'first200:', full.substring(0, 200), 'diag:', JSON.stringify(diag));
+      if (!fullBody || fullBody.trim().length === 0) {
+        console.warn('[weread-dl] decode: body empty, diag:', JSON.stringify(diag));
       } else {
-        console.log('[weread-dl] decode: ok, bodyLen:', body.length, 'replacementCount:', replacementCount, 'diag:', JSON.stringify(diag));
+        console.log('[weread-dl] decode: ok, bodyLen:', fullBody.length, 'parts:', decodedTexts.map(function(d) { return d.part + '=' + d.text.length; }).join(' '), (hasGarbled ? '⚠️ 含乱码' : ''), 'diag:', JSON.stringify(diag));
       }
 
-      return { html: body, css: css, diag: diag };
+      return { html: fullBody, css: css, diag: diag };
     } catch (e) {
-      console.warn('[weread-dl] decode failed:', e.message, e.stack);
+      console.warn('[weread-dl] decode failed:', e.message);
       return { html: '', css: '', diag: { error: e.message } };
     }
   }
